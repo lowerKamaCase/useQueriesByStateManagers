@@ -1,0 +1,537 @@
+import {
+  useQuery as useTanStackQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
+  useEffect,
+  useState,
+  type ComponentType,
+  type KeyboardEvent,
+} from "react";
+import { CarsTable } from "./CarsTable";
+import {
+  EffectorCreateModal,
+  JotaiCreateModal,
+  MobXCreateModal,
+  ReactCreateModal,
+  ReatomCreateModal,
+  RxJSCreateModal,
+  TanStackCreateModal,
+  XStateCreateModal,
+  ZustandCreateModal,
+} from "./CarCreateAdapters";
+import type { CreateModalProps } from "./CarFormModal";
+import {
+  DEFAULT_CARS_QUERY,
+  fetchCarsPage,
+  mockCars,
+  PAGE_SIZE,
+  type CarsPage,
+  type CarsQueryParams,
+} from "./cars";
+import {
+  useQueryEffector,
+  useQueryJotai,
+  useQueryMobX,
+  useQueryReact,
+  useQueryReatom,
+  useQueryRxJS,
+  useQueryXState,
+  useQueryZustand,
+} from "./useQuery";
+
+const loadCars = (params: CarsQueryParams, controller: AbortController) => {
+  return fetchCarsPage(params, controller.signal);
+};
+
+type CarsQuery = {
+  data: CarsPage | undefined;
+  error: Error | null | undefined;
+  isLoading: boolean;
+};
+
+type TabProps = {
+  params: CarsQueryParams;
+  onParamsChange: (params: CarsQueryParams) => void;
+};
+
+function usePageFetch(
+  fetchData: (params: CarsQueryParams) => unknown,
+  params: CarsQueryParams,
+) {
+  useEffect(() => {
+    void fetchData(params);
+  }, [fetchData, params]);
+}
+
+function QueryPanel({
+  name,
+  description,
+  query,
+  onRefresh,
+  CreateModal,
+  onCreated,
+  params,
+  onParamsChange,
+}: {
+  name: string;
+  description: string;
+  query: CarsQuery;
+  onRefresh: () => void;
+  CreateModal: ComponentType<CreateModalProps>;
+  onCreated: () => void;
+  params: CarsQueryParams;
+  onParamsChange: (params: CarsQueryParams) => void;
+}) {
+  const [createOpen, setCreateOpen] = useState(false);
+  const pageData =
+    query.data?.params.page === params.page &&
+    query.data.params.search === params.search &&
+    query.data.params.sortBy === params.sortBy &&
+    query.data.params.order === params.order
+      ? query.data
+      : undefined;
+  const cars = pageData?.items ?? [];
+  const total = pageData?.total ?? mockCars.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const status = query.isLoading
+    ? "Загрузка"
+    : query.error
+      ? "Ошибка"
+      : pageData
+        ? "Готово"
+        : "Ожидание";
+
+  return (
+    <>
+      <div className="panel-heading">
+        <div>
+          <div className="panel-eyebrow">Активный способ загрузки</div>
+          <h2>{name}</h2>
+          <p>{description}</p>
+        </div>
+        <div className="panel-actions">
+          <span
+            className={`status-badge ${query.isLoading ? "loading" : query.error ? "error" : pageData ? "ready" : "idle"}`}
+            role="status"
+          >
+            <span className="status-dot" />
+            {status}
+          </span>
+          <button
+            className="create-button"
+            type="button"
+            onClick={() => {
+              setCreateOpen(true);
+            }}
+          >
+            + Создать автомобиль
+          </button>
+          <button
+            className="refresh-button"
+            type="button"
+            onClick={onRefresh}
+            disabled={query.isLoading}
+          >
+            Обновить данные
+          </button>
+        </div>
+      </div>
+      {query.error && (
+        <div className="error-banner" role="alert">
+          Не удалось загрузить автомобили: {query.error.message}
+        </div>
+      )}
+      <CarsTable
+        cars={cars}
+        isLoading={query.isLoading}
+        total={total}
+        search={params.search}
+        sortBy={params.sortBy}
+        order={params.order}
+        onSearchChange={(search) => {
+          onParamsChange({ ...params, search, page: 1 });
+        }}
+        onSortChange={(sortBy) => {
+          onParamsChange({
+            ...params,
+            sortBy,
+            order:
+              sortBy === params.sortBy && params.order === "asc"
+                ? "desc"
+                : "asc",
+            page: 1,
+          });
+        }}
+      />
+      <nav className="pagination" aria-label="Страницы каталога">
+        <span>
+          Записи {total === 0 ? 0 : (params.page - 1) * PAGE_SIZE + 1}–
+          {Math.min(params.page * PAGE_SIZE, total)} из {total}
+        </span>
+        <div className="pagination-controls">
+          <button
+            type="button"
+            disabled={params.page === 1}
+            onClick={() => {
+              onParamsChange({ ...params, page: params.page - 1 });
+            }}
+          >
+            Назад
+          </button>
+          {Array.from({ length: totalPages }, (_, index) => {
+            const pageNumber = index + 1;
+            return (
+              <button
+                key={pageNumber}
+                type="button"
+                aria-label={`Страница ${pageNumber}`}
+                aria-current={params.page === pageNumber ? "page" : undefined}
+                className={params.page === pageNumber ? "current" : undefined}
+                onClick={() => {
+                  onParamsChange({ ...params, page: pageNumber });
+                }}
+              >
+                {pageNumber}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            disabled={params.page === totalPages}
+            onClick={() => {
+              onParamsChange({ ...params, page: params.page + 1 });
+            }}
+          >
+            Вперёд
+          </button>
+        </div>
+      </nav>
+      {createOpen && (
+        <CreateModal
+          onClose={() => {
+            setCreateOpen(false);
+          }}
+          onCreated={() => {
+            onCreated();
+            setCreateOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function ReactTab({ params, onParamsChange }: TabProps) {
+  const query = useQueryReact({ queryFn: loadCars });
+  usePageFetch(query.fetchData, params);
+  return (
+    <QueryPanel
+      name="React"
+      CreateModal={ReactCreateModal}
+      onCreated={() => {
+        void query.refetch();
+      }}
+      description="Локальное состояние на встроенных хуках React."
+      params={params}
+      onParamsChange={onParamsChange}
+      query={query}
+      onRefresh={() => {
+        void query.refetch();
+      }}
+    />
+  );
+}
+
+function ZustandTab({ params, onParamsChange }: TabProps) {
+  const query = useQueryZustand({ queryFn: loadCars });
+  usePageFetch(query.fetchData, params);
+  return (
+    <QueryPanel
+      name="Zustand"
+      CreateModal={ZustandCreateModal}
+      onCreated={() => {
+        void query.refetch();
+      }}
+      description="Отдельный Zustand store для этого таба."
+      params={params}
+      onParamsChange={onParamsChange}
+      query={query}
+      onRefresh={() => {
+        void query.refetch();
+      }}
+    />
+  );
+}
+
+function EffectorTab({ params, onParamsChange }: TabProps) {
+  const query = useQueryEffector({ queryFn: loadCars });
+  usePageFetch(query.fetchData, params);
+  return (
+    <QueryPanel
+      name="Effector"
+      CreateModal={EffectorCreateModal}
+      onCreated={() => {
+        query.refetch();
+      }}
+      description="События, эффект и хранилища Effector."
+      params={params}
+      onParamsChange={onParamsChange}
+      query={query}
+      onRefresh={() => {
+        query.refetch();
+      }}
+    />
+  );
+}
+
+function MobXTab({ params, onParamsChange }: TabProps) {
+  const query = useQueryMobX({ queryFn: loadCars });
+  usePageFetch(query.fetchData, params);
+  return (
+    <QueryPanel
+      name="MobX"
+      CreateModal={MobXCreateModal}
+      onCreated={() => {
+        void query.refetch();
+      }}
+      description="Наблюдаемое состояние MobX."
+      params={params}
+      onParamsChange={onParamsChange}
+      query={query}
+      onRefresh={() => {
+        void query.refetch();
+      }}
+    />
+  );
+}
+
+function JotaiTab({ params, onParamsChange }: TabProps) {
+  const query = useQueryJotai({ queryFn: loadCars });
+  usePageFetch(query.fetchData, params);
+  return (
+    <QueryPanel
+      name="Jotai"
+      CreateModal={JotaiCreateModal}
+      onCreated={() => {
+        void query.refetch();
+      }}
+      description="Атом и локальный store Jotai."
+      params={params}
+      onParamsChange={onParamsChange}
+      query={query}
+      onRefresh={() => {
+        void query.refetch();
+      }}
+    />
+  );
+}
+
+function RxJSTab({ params, onParamsChange }: TabProps) {
+  const query = useQueryRxJS({ queryFn: loadCars });
+  usePageFetch(query.fetchData, params);
+  return (
+    <QueryPanel
+      name="RxJS"
+      CreateModal={RxJSCreateModal}
+      onCreated={() => {
+        void query.refetch();
+      }}
+      description="Поток состояния на BehaviorSubject."
+      params={params}
+      onParamsChange={onParamsChange}
+      query={query}
+      onRefresh={() => {
+        void query.refetch();
+      }}
+    />
+  );
+}
+
+function ReatomTab({ params, onParamsChange }: TabProps) {
+  const query = useQueryReatom({ queryFn: loadCars });
+  usePageFetch(query.fetchData, params);
+  return (
+    <QueryPanel
+      name="Reatom"
+      CreateModal={ReatomCreateModal}
+      onCreated={() => {
+        void query.refetch();
+      }}
+      description="Локальный контекст и атом Reatom."
+      params={params}
+      onParamsChange={onParamsChange}
+      query={query}
+      onRefresh={() => {
+        void query.refetch();
+      }}
+    />
+  );
+}
+
+function XStateTab({ params, onParamsChange }: TabProps) {
+  const query = useQueryXState({ queryFn: loadCars });
+  usePageFetch(query.fetchData, params);
+  return (
+    <QueryPanel
+      name="XState"
+      CreateModal={XStateCreateModal}
+      onCreated={() => {
+        void query.refetch();
+      }}
+      description="Состояния запроса в машине XState."
+      params={params}
+      onParamsChange={onParamsChange}
+      query={query}
+      onRefresh={() => {
+        void query.refetch();
+      }}
+    />
+  );
+}
+
+function TanStackQueryTab({ params, onParamsChange }: TabProps) {
+  const queryClient = useQueryClient();
+  const query = useTanStackQuery({
+    queryKey: ["cars", params],
+    queryFn: ({ signal }) => {
+      return fetchCarsPage(params, signal);
+    },
+  });
+  return (
+    <QueryPanel
+      name="React Query"
+      CreateModal={TanStackCreateModal}
+      onCreated={() => {
+        void queryClient.invalidateQueries({ queryKey: ["cars"] });
+        void queryClient.invalidateQueries({ queryKey: ["car-templates"] });
+      }}
+      description="Кэш TanStack Query по параметрам каталога."
+      params={params}
+      onParamsChange={onParamsChange}
+      query={{
+        data: query.data,
+        error: query.error,
+        isLoading: query.isFetching,
+      }}
+      onRefresh={() => {
+        void query.refetch();
+      }}
+    />
+  );
+}
+
+const tabs: {
+  id: string;
+  label: string;
+  Component: ComponentType<TabProps>;
+}[] = [
+  { id: "react", label: "React", Component: ReactTab },
+  { id: "zustand", label: "Zustand", Component: ZustandTab },
+  { id: "effector", label: "Effector", Component: EffectorTab },
+  { id: "mobx", label: "MobX", Component: MobXTab },
+  { id: "jotai", label: "Jotai", Component: JotaiTab },
+  { id: "rxjs", label: "RxJS", Component: RxJSTab },
+  { id: "reatom", label: "Reatom", Component: ReatomTab },
+  { id: "xstate", label: "XState", Component: XStateTab },
+  { id: "react-query", label: "React Query", Component: TanStackQueryTab },
+];
+
+export function App() {
+  const [activeId, setActiveId] = useState("react");
+  const [params, setParams] = useState<CarsQueryParams>(DEFAULT_CARS_QUERY);
+  const activeTab =
+    tabs.find((tab) => {
+      return tab.id === activeId;
+    }) ?? tabs[0];
+  const ActiveComponent = activeTab.Component;
+
+  const handleTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    let nextIndex: number;
+    if (event.key === "ArrowRight") {
+      nextIndex = (index + 1) % tabs.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + tabs.length) % tabs.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = tabs.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    const nextTab = tabs[nextIndex];
+    setActiveId(nextTab.id);
+    setParams(DEFAULT_CARS_QUERY);
+    document.getElementById(`tab-${nextTab.id}`)?.focus();
+  };
+
+  return (
+    <main className="app-shell">
+      <header className="app-header">
+        <div className="header-mark" aria-hidden="true">
+          Q
+        </div>
+        <div>
+          <span className="app-kicker">STATE MANAGEMENT / SERVER DATA</span>
+          <h1>Один каталог. Девять способов загрузки.</h1>
+          <p>
+            60 стартовых автомобилей, по 20 на странице. В каждой вкладке можно
+            создать новую запись через форму с подгружаемым списком шаблонов.
+          </p>
+        </div>
+      </header>
+
+      <div className="workspace-card">
+        <nav
+          className="tabs"
+          role="tablist"
+          aria-label="Способ загрузки данных"
+        >
+          {tabs.map((tab, index) => {
+            return (
+              <button
+                key={tab.id}
+                id={`tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={activeId === tab.id}
+                aria-controls="cars-panel"
+                tabIndex={activeId === tab.id ? 0 : -1}
+                className={activeId === tab.id ? "tab active" : "tab"}
+                onClick={() => {
+                  setActiveId(tab.id);
+                  setParams(DEFAULT_CARS_QUERY);
+                }}
+                onKeyDown={(event) => {
+                  handleTabKeyDown(event, index);
+                }}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+        <section
+          id="cars-panel"
+          className="tab-panel"
+          role="tabpanel"
+          aria-labelledby={`tab-${activeTab.id}`}
+        >
+          <ActiveComponent
+            key={activeTab.id}
+            params={params}
+            onParamsChange={setParams}
+          />
+        </section>
+      </div>
+      <p className="app-note">
+        Данные загружаются из локального асинхронного мока. Таблица, список
+        шаблонов и создание автомобиля используют хуки выбранной вкладки.
+      </p>
+    </main>
+  );
+}

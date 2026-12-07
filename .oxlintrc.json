@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript"],
+  "ignorePatterns": ["**/dist/**", "**/node_modules/**", "**/generated/**"],
+  "options": { "typeAware": true },
+  "rules": {
+    "arrow-body-style": ["error", "always"],
+    "curly": ["error", "all"],
+    "no-var": "error",
+    "no-debugger": "error",
+    "no-unused-vars": [
+      "error",
+      { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }
+    ],
+    "typescript/no-explicit-any": "error",
+    "typescript/no-confusing-void-expression": "error",
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+  }
+}
