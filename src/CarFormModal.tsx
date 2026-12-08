@@ -18,14 +18,14 @@ type FormValues = Omit<CreateCarInput, "bodyType"> & {
 };
 
 const bodyTypeLabels: Record<BodyType, string> = {
-  SEDAN: "Седан",
-  SUV: "Кроссовер",
-  HATCHBACK: "Хэтчбек",
-  COUPE: "Купе",
-  WAGON: "Универсал",
-  PICKUP: "Пикап",
-  VAN: "Минивэн",
-  CONVERTIBLE: "Кабриолет",
+  SEDAN: "Sedan",
+  SUV: "SUV",
+  HATCHBACK: "Hatchback",
+  COUPE: "Coupe",
+  WAGON: "Wagon",
+  PICKUP: "Pickup",
+  VAN: "Van",
+  CONVERTIBLE: "Convertible",
 };
 
 const emptyValues: FormValues = {
@@ -122,7 +122,7 @@ export function CarFormModal({
     event.preventDefault();
     const maxYear = new Date().getFullYear() + 1;
     if (!values.brand.trim() || !values.model.trim() || !values.color.trim()) {
-      setFormError("Заполните марку, модель и цвет");
+      setFormError("Enter a brand, model, and color");
       return;
     }
     if (
@@ -135,7 +135,7 @@ export function CarFormModal({
       values.mileage < 0 ||
       !values.bodyType
     ) {
-      setFormError("Проверьте год, цену, пробег и тип кузова");
+      setFormError("Check the year, price, mileage, and body type");
       return;
     }
     setFormError(undefined);
@@ -149,7 +149,7 @@ export function CarFormModal({
       setFormError(
         reason instanceof Error
           ? reason.message
-          : "Не удалось создать автомобиль",
+          : "Could not create the car",
       );
     }
   };
@@ -171,17 +171,17 @@ export function CarFormModal({
       >
         <div className="modal-heading">
           <div>
-            <span className="panel-eyebrow">Новая запись</span>
-            <h2 id={`${uid}-title`}>Создать автомобиль</h2>
+            <span className="panel-eyebrow">New entry</span>
+            <h2 id={`${uid}-title`}>Create car</h2>
             <p>
-              Выберите существующий автомобиль как шаблон или заполните поля
-              вручную.
+              Choose an existing car as a template or fill out the fields
+              manually.
             </p>
           </div>
           <button
             type="button"
             className="modal-close"
-            aria-label="Закрыть"
+            aria-label="Close"
             onClick={onClose}
           >
             ×
@@ -194,7 +194,7 @@ export function CarFormModal({
           }}
         >
           <div className="template-field">
-            <label id={`${uid}-template-label`}>Шаблон автомобиля</label>
+            <label id={`${uid}-template-label`}>Car template</label>
             <button
               type="button"
               className="template-trigger"
@@ -209,7 +209,7 @@ export function CarFormModal({
             >
               {selectedCar
                 ? `${selectedCar.brand} ${selectedCar.model} · ${selectedCar.year}`
-                : "Выбрать из каталога"}
+                : "Choose from catalog"}
               <span aria-hidden="true">⌄</span>
             </button>
             {selectorOpen && (
@@ -241,7 +241,7 @@ export function CarFormModal({
                   );
                 })}
                 {(templates.isLoading || templates.isFetchingNextPage) && (
-                  <p className="template-message">Загружаем автомобили…</p>
+                  <p className="template-message">Loading cars…</p>
                 )}
                 {templates.error && (
                   <p className="template-message error">
@@ -249,7 +249,7 @@ export function CarFormModal({
                   </p>
                 )}
                 {!templates.hasNextPage && options.length > 0 && (
-                  <p className="template-message">Все автомобили загружены</p>
+                  <p className="template-message">All cars loaded</p>
                 )}
               </div>
             )}
@@ -257,7 +257,7 @@ export function CarFormModal({
 
           <div className="form-grid">
             <label>
-              Марка *
+              Brand *
               <input
                 value={values.brand}
                 maxLength={50}
@@ -267,7 +267,7 @@ export function CarFormModal({
               />
             </label>
             <label>
-              Модель *
+              Model *
               <input
                 value={values.model}
                 maxLength={50}
@@ -277,7 +277,7 @@ export function CarFormModal({
               />
             </label>
             <label>
-              Год *
+              Year *
               <input
                 type="number"
                 min={1900}
@@ -289,7 +289,7 @@ export function CarFormModal({
               />
             </label>
             <label>
-              Цена, $ *
+              Price, $ *
               <input
                 type="number"
                 min={0}
@@ -300,7 +300,7 @@ export function CarFormModal({
               />
             </label>
             <label>
-              Пробег, км *
+              Mileage, km *
               <input
                 type="number"
                 min={0}
@@ -311,7 +311,7 @@ export function CarFormModal({
               />
             </label>
             <label>
-              Цвет *
+              Color *
               <input
                 value={values.color}
                 maxLength={30}
@@ -321,14 +321,14 @@ export function CarFormModal({
               />
             </label>
             <label className="wide-field">
-              Тип кузова *
+              Body type *
               <select
                 value={values.bodyType}
                 onChange={(event) => {
                   setField("bodyType", event.target.value as BodyType | "");
                 }}
               >
-                <option value="">Выберите тип кузова</option>
+                <option value="">Choose a body type</option>
                 {BODY_TYPES.map((bodyType) => {
                   return (
                     <option key={bodyType} value={bodyType}>
@@ -350,14 +350,14 @@ export function CarFormModal({
               className="secondary-button"
               onClick={onClose}
             >
-              Отмена
+              Cancel
             </button>
             <button
               type="submit"
               className="create-button"
               disabled={mutation.isPending}
             >
-              {mutation.isPending ? "Сохраняем…" : "Создать автомобиль"}
+              {mutation.isPending ? "Saving…" : "Create car"}
             </button>
           </div>
         </form>

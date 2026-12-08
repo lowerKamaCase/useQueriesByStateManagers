@@ -1,6 +1,8 @@
-# Восемь реализаций `useInfiniteQuery`
+# Eight `useInfiniteQuery` implementations
 
-Папка экспортирует `useInfiniteQueryReact`, `useInfiniteQueryZustand`, `useInfiniteQueryEffector`, `useInfiniteQueryMobX`, `useInfiniteQueryJotai`, `useInfiniteQueryRxJS`, `useInfiniteQueryReatom` и `useInfiniteQueryXState`.
+English | [Russian](README.ru.md)
+
+This directory exports `useInfiniteQueryReact`, `useInfiniteQueryZustand`, `useInfiniteQueryEffector`, `useInfiniteQueryMobX`, `useInfiniteQueryJotai`, `useInfiniteQueryRxJS`, `useInfiniteQueryReatom`, and `useInfiniteQueryXState`.
 
 ```tsx
 const query = useInfiniteQueryZustand({
@@ -14,6 +16,6 @@ const items = query.data?.pages.flatMap((page) => page.items) ?? [];
 // query.fetchNextPage(), query.refetch(), query.reset()
 ```
 
-Первая страница загружается при монтировании, если `initialState` не задан. `data` хранит `pages` и `pageParams`. `fetchNextPage()` добавляет страницу, `hasNextPage` вычисляется через `getNextPageParam`. `refetch()` загружает заново только первую страницу; `reset()` восстанавливает `initialState`. Состояние изолировано для каждого вызова хука.
+The first page loads on mount unless `initialState` is set. `data` contains `pages` and `pageParams`. `fetchNextPage()` appends a page, while `getNextPageParam` determines `hasNextPage`. `refetch()` reloads only the first page; `reset()` restores `initialState`. Each hook call owns its state.
 
-Это минимальный вариант: здесь нет кэша, `queryKey`, загрузки предыдущих страниц, `maxPages` и повторной загрузки всех накопленных страниц. Полный интерфейс описан в [документации TanStack Query](https://tanstack.com/query/latest/docs/framework/react/reference/functions/useInfiniteQuery).
+These are minimal implementations. They do not provide caching, `queryKey`, previous-page loading, `maxPages`, or reloading all accumulated pages. See the [TanStack Query documentation](https://tanstack.com/query/latest/docs/framework/react/reference/functions/useInfiniteQuery) for the full API.

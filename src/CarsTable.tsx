@@ -1,34 +1,34 @@
 import type { Car, CarSortField, SortOrder } from "./cars";
 
 const columns: { key: CarSortField | null; label: string }[] = [
-  { key: "brand", label: "Марка" },
-  { key: null, label: "Модель" },
-  { key: "year", label: "Год" },
-  { key: "price", label: "Цена" },
-  { key: "mileage", label: "Пробег" },
-  { key: null, label: "Цвет" },
-  { key: null, label: "Кузов" },
-  { key: "createdAt", label: "Добавлен" },
+  { key: "brand", label: "Brand" },
+  { key: null, label: "Model" },
+  { key: "year", label: "Year" },
+  { key: "price", label: "Price" },
+  { key: "mileage", label: "Mileage" },
+  { key: null, label: "Color" },
+  { key: null, label: "Body type" },
+  { key: "createdAt", label: "Date added" },
 ];
 
 const bodyTypeLabels: Record<Car["bodyType"], string> = {
-  SEDAN: "Седан",
-  SUV: "Кроссовер",
-  HATCHBACK: "Хэтчбек",
-  COUPE: "Купе",
-  WAGON: "Универсал",
-  PICKUP: "Пикап",
-  VAN: "Минивэн",
-  CONVERTIBLE: "Кабриолет",
+  SEDAN: "Sedan",
+  SUV: "SUV",
+  HATCHBACK: "Hatchback",
+  COUPE: "Coupe",
+  WAGON: "Wagon",
+  PICKUP: "Pickup",
+  VAN: "Van",
+  CONVERTIBLE: "Convertible",
 };
 
-const priceFormatter = new Intl.NumberFormat("ru-RU", {
+const priceFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
   maximumFractionDigits: 0,
 });
-const numberFormatter = new Intl.NumberFormat("ru-RU");
-const dateFormatter = new Intl.DateTimeFormat("ru-RU");
+const numberFormatter = new Intl.NumberFormat("en-US");
+const dateFormatter = new Intl.DateTimeFormat("en-US");
 
 export function CarsTable({
   cars,
@@ -50,16 +50,16 @@ export function CarsTable({
   onSortChange: (field: CarSortField) => void;
 }) {
   return (
-    <section className="table-section" aria-label="Таблица автомобилей">
+    <section className="table-section" aria-label="Cars table">
       <div className="table-toolbar">
         <div>
-          <h2>Автомобили</h2>
+          <h2>Cars</h2>
           <p>
-            На странице <strong>{cars.length}</strong> из {total}
+            Showing <strong>{cars.length}</strong> of {total}
           </p>
         </div>
         <label className="search-field" htmlFor="car-search">
-          <span>Поиск по всему каталогу</span>
+          <span>Search the entire catalog</span>
           <input
             id="car-search"
             type="search"
@@ -67,7 +67,7 @@ export function CarsTable({
             onChange={(event) => {
               onSearchChange(event.target.value);
             }}
-            placeholder="Например, Toyota"
+            placeholder="For example, Toyota"
           />
         </label>
       </div>
@@ -119,7 +119,7 @@ export function CarsTable({
                   <td>{car.model}</td>
                   <td>{car.year}</td>
                   <td>{priceFormatter.format(car.price)}</td>
-                  <td>{numberFormatter.format(car.mileage)} км</td>
+                  <td>{numberFormatter.format(car.mileage)} km</td>
                   <td>{car.color}</td>
                   <td>{bodyTypeLabels[car.bodyType]}</td>
                   <td>{dateFormatter.format(new Date(car.createdAt))}</td>
@@ -130,10 +130,10 @@ export function CarsTable({
               <tr>
                 <td className="empty-cell" colSpan={columns.length}>
                   {isLoading
-                    ? "Загружаем автомобили…"
+                    ? "Loading cars…"
                     : search.trim()
-                      ? "По вашему запросу ничего не найдено"
-                      : "Данных пока нет"}
+                      ? "No cars match your search"
+                      : "No cars yet"}
                 </td>
               </tr>
             )}

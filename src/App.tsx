@@ -2,6 +2,7 @@ import {
   useQuery as useTanStackQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import useSWR, { SWRConfig } from "swr";
 import {
   useEffect,
   useState,
@@ -16,6 +17,7 @@ import {
   ReactCreateModal,
   ReatomCreateModal,
   RxJSCreateModal,
+  SWRCreateModal,
   TanStackCreateModal,
   XStateCreateModal,
   ZustandCreateModal,
@@ -39,6 +41,12 @@ import {
   useQueryXState,
   useQueryZustand,
 } from "./useQuery";
+import {
+  RTKCarsProvider,
+  RTKQueryCreateModal,
+  useGetCarsQuery,
+} from "./rtkCarsApi";
+import { toQueryError } from "./queryError";
 
 const loadCars = (params: CarsQueryParams, controller: AbortController) => {
   return fetchCarsPage(params, controller.signal);
@@ -79,7 +87,7 @@ function QueryPanel({
   query: CarsQuery;
   onRefresh: () => void;
   CreateModal: ComponentType<CreateModalProps>;
-  onCreated: () => void;
+  onCreated?: () => void;
   params: CarsQueryParams;
   onParamsChange: (params: CarsQueryParams) => void;
 }) {
@@ -95,18 +103,18 @@ function QueryPanel({
   const total = pageData?.total ?? mockCars.length;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const status = query.isLoading
-    ? "Загрузка"
+    ? "Loading"
     : query.error
-      ? "Ошибка"
+      ? "Error"
       : pageData
-        ? "Готово"
-        : "Ожидание";
+        ? "Ready"
+        : "Waiting";
 
   return (
     <>
       <div className="panel-heading">
         <div>
-          <div className="panel-eyebrow">Активный способ загрузки</div>
+          <div className="panel-eyebrow">Active data source</div>
           <h2>{name}</h2>
           <p>{description}</p>
         </div>
@@ -125,7 +133,7 @@ function QueryPanel({
               setCreateOpen(true);
             }}
           >
-            + Создать автомобиль
+            + Create car
           </button>
           <button
             className="refresh-button"
@@ -133,13 +141,13 @@ function QueryPanel({
             onClick={onRefresh}
             disabled={query.isLoading}
           >
-            Обновить данные
+            Refresh data
           </button>
         </div>
       </div>
       {query.error && (
         <div className="error-banner" role="alert">
-          Не удалось загрузить автомобили: {query.error.message}
+          Could not load cars: {query.error.message}
         </div>
       )}
       <CarsTable
@@ -164,10 +172,10 @@ function QueryPanel({
           });
         }}
       />
-      <nav className="pagination" aria-label="Страницы каталога">
+      <nav className="pagination" aria-label="Catalog pages">
         <span>
-          Записи {total === 0 ? 0 : (params.page - 1) * PAGE_SIZE + 1}–
-          {Math.min(params.page * PAGE_SIZE, total)} из {total}
+          Items {total === 0 ? 0 : (params.page - 1) * PAGE_SIZE + 1}–
+          {Math.min(params.page * PAGE_SIZE, total)} of {total}
         </span>
         <div className="pagination-controls">
           <button
@@ -177,7 +185,7 @@ function QueryPanel({
               onParamsChange({ ...params, page: params.page - 1 });
             }}
           >
-            Назад
+            Previous
           </button>
           {Array.from({ length: totalPages }, (_, index) => {
             const pageNumber = index + 1;
@@ -185,7 +193,7 @@ function QueryPanel({
               <button
                 key={pageNumber}
                 type="button"
-                aria-label={`Страница ${pageNumber}`}
+                aria-label={`Page ${pageNumber}`}
                 aria-current={params.page === pageNumber ? "page" : undefined}
                 className={params.page === pageNumber ? "current" : undefined}
                 onClick={() => {
@@ -203,7 +211,7 @@ function QueryPanel({
               onParamsChange({ ...params, page: params.page + 1 });
             }}
           >
-            Вперёд
+            Next
           </button>
         </div>
       </nav>
@@ -213,7 +221,7 @@ function QueryPanel({
             setCreateOpen(false);
           }}
           onCreated={() => {
-            onCreated();
+            onCreated?.();
             setCreateOpen(false);
           }}
         />
@@ -232,7 +240,7 @@ function ReactTab({ params, onParamsChange }: TabProps) {
       onCreated={() => {
         void query.refetch();
       }}
-      description="Локальное состояние на встроенных хуках React."
+      description="Local state with React's built-in hooks."
       params={params}
       onParamsChange={onParamsChange}
       query={query}
@@ -253,7 +261,7 @@ function ZustandTab({ params, onParamsChange }: TabProps) {
       onCreated={() => {
         void query.refetch();
       }}
-      description="Отдельный Zustand store для этого таба."
+      description="A separate Zustand store for this tab."
       params={params}
       onParamsChange={onParamsChange}
       query={query}
@@ -274,7 +282,7 @@ function EffectorTab({ params, onParamsChange }: TabProps) {
       onCreated={() => {
         query.refetch();
       }}
-      description="События, эффект и хранилища Effector."
+      description="Effector events, effects, and stores."
       params={params}
       onParamsChange={onParamsChange}
       query={query}
@@ -295,7 +303,7 @@ function MobXTab({ params, onParamsChange }: TabProps) {
       onCreated={() => {
         void query.refetch();
       }}
-      description="Наблюдаемое состояние MobX."
+      description="Observable state with MobX."
       params={params}
       onParamsChange={onParamsChange}
       query={query}
@@ -316,7 +324,7 @@ function JotaiTab({ params, onParamsChange }: TabProps) {
       onCreated={() => {
         void query.refetch();
       }}
-      description="Атом и локальный store Jotai."
+      description="A Jotai atom and a local store."
       params={params}
       onParamsChange={onParamsChange}
       query={query}
@@ -337,7 +345,7 @@ function RxJSTab({ params, onParamsChange }: TabProps) {
       onCreated={() => {
         void query.refetch();
       }}
-      description="Поток состояния на BehaviorSubject."
+      description="A state stream built with BehaviorSubject."
       params={params}
       onParamsChange={onParamsChange}
       query={query}
@@ -358,7 +366,7 @@ function ReatomTab({ params, onParamsChange }: TabProps) {
       onCreated={() => {
         void query.refetch();
       }}
-      description="Локальный контекст и атом Reatom."
+      description="A local Reatom context and atom."
       params={params}
       onParamsChange={onParamsChange}
       query={query}
@@ -379,7 +387,7 @@ function XStateTab({ params, onParamsChange }: TabProps) {
       onCreated={() => {
         void query.refetch();
       }}
-      description="Состояния запроса в машине XState."
+      description="Request states modeled with XState."
       params={params}
       onParamsChange={onParamsChange}
       query={query}
@@ -406,7 +414,7 @@ function TanStackQueryTab({ params, onParamsChange }: TabProps) {
         void queryClient.invalidateQueries({ queryKey: ["cars"] });
         void queryClient.invalidateQueries({ queryKey: ["car-templates"] });
       }}
-      description="Кэш TanStack Query по параметрам каталога."
+      description="TanStack Query caches results by catalog parameters."
       params={params}
       onParamsChange={onParamsChange}
       query={{
@@ -418,6 +426,77 @@ function TanStackQueryTab({ params, onParamsChange }: TabProps) {
         void query.refetch();
       }}
     />
+  );
+}
+
+function SWRTabContent({ params, onParamsChange }: TabProps) {
+  const query = useSWR(
+    ["cars", params] as const,
+    ([, queryParams]) => {
+      return fetchCarsPage(queryParams, new AbortController().signal);
+    },
+    { revalidateOnFocus: false },
+  );
+  return (
+    <QueryPanel
+      name="SWR"
+      CreateModal={SWRCreateModal}
+      onCreated={() => {
+        void query.mutate();
+      }}
+      description="SWR caches results by catalog parameters."
+      params={params}
+      onParamsChange={onParamsChange}
+      query={{
+        data: query.data,
+        error: query.error,
+        isLoading: query.isValidating,
+      }}
+      onRefresh={() => {
+        void query.mutate();
+      }}
+    />
+  );
+}
+
+function createSWRCache() {
+  return new Map();
+}
+
+function SWRTab(props: TabProps) {
+  return (
+    <SWRConfig value={{ provider: createSWRCache }}>
+      <SWRTabContent {...props} />
+    </SWRConfig>
+  );
+}
+
+function RTKQueryTabContent({ params, onParamsChange }: TabProps) {
+  const query = useGetCarsQuery(params);
+  return (
+    <QueryPanel
+      name="RTK Query"
+      CreateModal={RTKQueryCreateModal}
+      description="RTK Query stores requests in this tab's Redux store."
+      params={params}
+      onParamsChange={onParamsChange}
+      query={{
+        data: query.data,
+        error: query.error ? toQueryError(query.error) : undefined,
+        isLoading: query.isFetching,
+      }}
+      onRefresh={() => {
+        void query.refetch();
+      }}
+    />
+  );
+}
+
+function RTKQueryTab(props: TabProps) {
+  return (
+    <RTKCarsProvider>
+      <RTKQueryTabContent {...props} />
+    </RTKCarsProvider>
   );
 }
 
@@ -435,6 +514,8 @@ const tabs: {
   { id: "reatom", label: "Reatom", Component: ReatomTab },
   { id: "xstate", label: "XState", Component: XStateTab },
   { id: "react-query", label: "React Query", Component: TanStackQueryTab },
+  { id: "swr", label: "SWR", Component: SWRTab },
+  { id: "rtk-query", label: "RTK Query", Component: RTKQueryTab },
 ];
 
 export function App() {
@@ -477,10 +558,10 @@ export function App() {
         </div>
         <div>
           <span className="app-kicker">STATE MANAGEMENT / SERVER DATA</span>
-          <h1>Один каталог. Девять способов загрузки.</h1>
+          <h1>One catalog. Eleven ways to load data.</h1>
           <p>
-            60 стартовых автомобилей, по 20 на странице. В каждой вкладке можно
-            создать новую запись через форму с подгружаемым списком шаблонов.
+            60 starter cars, 20 per page. Each tab lets you create a car with
+            a form and a template list that loads more as you scroll.
           </p>
         </div>
       </header>
@@ -489,7 +570,7 @@ export function App() {
         <nav
           className="tabs"
           role="tablist"
-          aria-label="Способ загрузки данных"
+          aria-label="Data loading method"
         >
           {tabs.map((tab, index) => {
             return (
@@ -529,8 +610,8 @@ export function App() {
         </section>
       </div>
       <p className="app-note">
-        Данные загружаются из локального асинхронного мока. Таблица, список
-        шаблонов и создание автомобиля используют хуки выбранной вкладки.
+        Data comes from a local asynchronous mock. The table, template list,
+        and car creation use the hooks of the selected tab.
       </p>
     </main>
   );

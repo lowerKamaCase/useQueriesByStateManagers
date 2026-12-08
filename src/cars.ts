@@ -184,12 +184,12 @@ const catalog: [string, [string, BodyType][]][] = [
 ];
 
 const colors = [
-  "Белый",
-  "Чёрный",
-  "Серебристый",
-  "Синий",
-  "Красный",
-  "Графитовый",
+  "White",
+  "Black",
+  "Silver",
+  "Blue",
+  "Red",
+  "Graphite",
 ];
 
 const initialCars: Car[] = catalog.flatMap(([brand, models], brandIndex) => {
@@ -230,7 +230,7 @@ export async function createCar(input: CreateCarInput): Promise<Car> {
     setTimeout(resolve, 350);
   });
   if (!input.brand.trim() || !input.model.trim()) {
-    throw new Error("Укажите марку и модель");
+    throw new Error("Enter a brand and model");
   }
   const car: Car = {
     ...input,
@@ -250,20 +250,20 @@ export function fetchCarsPage(
 ): Promise<CarsPage> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
-      reject(new DOMException("Запрос отменён", "AbortError"));
+      reject(new DOMException("Request canceled", "AbortError"));
       return;
     }
 
     const onAbort = () => {
       clearTimeout(timer);
-      reject(new DOMException("Запрос отменён", "AbortError"));
+      reject(new DOMException("Request canceled", "AbortError"));
     };
     const timer = setTimeout(() => {
       signal.removeEventListener("abort", onAbort);
-      const term = params.search.trim().toLocaleLowerCase("ru-RU");
+      const term = params.search.trim().toLocaleLowerCase("en-US");
       const filtered = cars.filter((car) => {
         return `${car.brand} ${car.model} ${car.color}`
-          .toLocaleLowerCase("ru-RU")
+          .toLocaleLowerCase("en-US")
           .includes(term);
       });
       filtered.sort((left, right) => {
@@ -272,7 +272,7 @@ export function fetchCarsPage(
         const comparison =
           typeof leftValue === "number" && typeof rightValue === "number"
             ? leftValue - rightValue
-            : String(leftValue).localeCompare(String(rightValue), "ru-RU");
+            : String(leftValue).localeCompare(String(rightValue), "en-US");
         return params.order === "asc" ? comparison : -comparison;
       });
       const start = (params.page - 1) * PAGE_SIZE;

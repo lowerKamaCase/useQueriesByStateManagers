@@ -1,6 +1,8 @@
-# Восемь реализаций `useMutation`
+# Eight `useMutation` implementations
 
-Папка экспортирует `useMutationReact`, `useMutationZustand`, `useMutationEffector`, `useMutationMobX`, `useMutationJotai`, `useMutationRxJS`, `useMutationReatom` и `useMutationXState`.
+English | [Russian](README.ru.md)
+
+This directory exports `useMutationReact`, `useMutationZustand`, `useMutationEffector`, `useMutationMobX`, `useMutationJotai`, `useMutationRxJS`, `useMutationReatom`, and `useMutationXState`.
 
 ```tsx
 const mutation = useMutationJotai({
@@ -12,6 +14,6 @@ const car = await mutation.mutateAsync(input);
 // mutation.data, mutation.error, mutation.isPending, mutation.reset()
 ```
 
-`mutateAsync` возвращает результат и пробрасывает ошибку. `mutate` запускает операцию без возвращаемого Promise; ошибка доступна в `error`. `reset()` восстанавливает необязательный `initialState`. При параллельных вызовах каждый Promise завершается самостоятельно, а состояние хука показывает последний запущенный вызов. Состояние изолировано для каждого вызова хука.
+`mutateAsync` returns the result or rejects with the error. `mutate` starts the operation without returning its Promise; errors are available in `error`. `reset()` restores the optional `initialState`. Concurrent calls settle independently, while the hook state reflects the most recently started call. Each hook call owns its state.
 
-Это минимальный вариант: здесь нет колбэков, повторных попыток, очереди мутаций и интеграции с кэшем запросов. Полный интерфейс описан в [документации TanStack Query](https://tanstack.com/query/latest/docs/framework/react/reference/functions/useMutation).
+These are minimal implementations. They do not include callbacks, retries, mutation queues, or query-cache integration. See the [TanStack Query documentation](https://tanstack.com/query/latest/docs/framework/react/reference/functions/useMutation) for the full API.

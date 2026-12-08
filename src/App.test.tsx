@@ -36,11 +36,13 @@ it("loads 20 cars per page in every tab", async () => {
     "Reatom",
     "XState",
     "React Query",
+    "SWR",
+    "RTK Query",
   ];
   expect(mockCars).toHaveLength(60);
   expect(screen.getAllByRole("tab")).toHaveLength(labels.length);
   const secondPageBrand = [...mockCars].sort((left, right) => {
-    return left.brand.localeCompare(right.brand, "ru-RU");
+    return left.brand.localeCompare(right.brand, "en-US");
   })[20].brand;
 
   for (const label of labels) {
@@ -53,7 +55,7 @@ it("loads 20 cars per page in every tab", async () => {
     ).toBe("true");
     expect(screen.queryByText(secondPageBrand)).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Страница 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
     await waitFor(() => {
       expect(screen.getAllByRole("row")).toHaveLength(21);
       expect(screen.getAllByText(secondPageBrand)).toHaveLength(5);
@@ -65,14 +67,14 @@ it("loads 20 cars per page in every tab", async () => {
   });
   expect(
     screen
-      .getByRole("button", { name: "Страница 1" })
+      .getByRole("button", { name: "Page 1" })
       .getAttribute("aria-current"),
   ).toBe("page");
   await waitFor(() => {
     expect(screen.getAllByRole("row")).toHaveLength(6);
     expect(
-      screen.getByRole("navigation", { name: "Страницы каталога" }).textContent,
-    ).toContain("из 5");
+      screen.getByRole("navigation", { name: "Catalog pages" }).textContent,
+    ).toContain("of 5");
   });
 
   fireEvent.change(screen.getByRole("searchbox"), {
@@ -81,20 +83,20 @@ it("loads 20 cars per page in every tab", async () => {
   await waitFor(() => {
     expect(screen.getAllByRole("row")).toHaveLength(21);
   });
-  fireEvent.click(screen.getByRole("button", { name: "Страница 2" }));
+  fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
   await waitFor(() => {
     expect(screen.getAllByText(secondPageBrand)).toHaveLength(5);
   });
-  fireEvent.click(screen.getByRole("button", { name: "Год" }));
+  fireEvent.click(screen.getByRole("button", { name: "Year" }));
   expect(
     screen
-      .getByRole("button", { name: "Страница 1" })
+      .getByRole("button", { name: "Page 1" })
       .getAttribute("aria-current"),
   ).toBe("page");
   await waitFor(() => {
     expect(screen.getAllByRole("row")).toHaveLength(21);
   });
   expect(
-    screen.getByRole("columnheader", { name: /Год/ }).getAttribute("aria-sort"),
+    screen.getByRole("columnheader", { name: /Year/ }).getAttribute("aria-sort"),
   ).toBe("ascending");
 }, 20_000);
