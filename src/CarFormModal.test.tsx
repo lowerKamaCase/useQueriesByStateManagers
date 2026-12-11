@@ -10,12 +10,62 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { mockCars, resetMockCars } from "./cars";
+import { CarFormModal } from "./CarFormModal";
+import { DEFAULT_CARS_QUERY, mockCars, resetMockCars } from "./cars";
 
 afterEach(() => {
   vi.restoreAllMocks();
   cleanup();
   resetMockCars();
+});
+
+it("closes the template dropdown on a pointer down outside it", () => {
+  render(
+    <CarFormModal
+      onClose={vi.fn()}
+      onCreated={vi.fn()}
+      templates={{
+        data: {
+          pages: [{
+            items: mockCars.slice(0, 2),
+            page: 1,
+            pageSize: 20,
+            total: mockCars.length,
+            params: DEFAULT_CARS_QUERY,
+          }],
+        },
+        error: undefined,
+        isLoading: false,
+        isFetchingNextPage: false,
+        hasNextPage: true,
+        fetchNextPage: vi.fn(),
+      }}
+      mutation={{
+        mutateAsync: vi.fn(async () => {
+          return mockCars[0];
+        }),
+        isPending: false,
+        error: undefined,
+      }}
+    />,
+  );
+
+  const trigger = screen.getByRole("button", { name: "Car template" });
+  fireEvent.click(trigger);
+  expect(screen.getByRole("listbox")).toBeTruthy();
+
+  fireEvent.pointerDown(screen.getByLabelText("Brand *"));
+  expect(screen.queryByRole("listbox")).toBeNull();
+
+  fireEvent.click(trigger);
+  const option = within(screen.getByRole("listbox")).getAllByRole("option")[0];
+  fireEvent.pointerDown(option);
+  expect(screen.getByRole("listbox")).toBeTruthy();
+  fireEvent.click(option);
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect((screen.getByLabelText("Brand *") as HTMLInputElement).value).toBe(
+    mockCars[0].brand,
+  );
 });
 
 it("creates a car through every tab and loads more templates on scroll", async () => {

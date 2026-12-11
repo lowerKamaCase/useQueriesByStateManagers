@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useRef,
   useState,
   type FormEvent,
   type UIEvent,
@@ -71,6 +72,7 @@ export function CarFormModal({
   const [values, setValues] = useState<FormValues>(emptyValues);
   const [selectedId, setSelectedId] = useState<string>();
   const [selectorOpen, setSelectorOpen] = useState(false);
+  const selectorRef = useRef<HTMLDivElement>(null);
   const [formError, setFormError] = useState<string>();
   const options =
     templates.data?.pages.flatMap((page) => {
@@ -91,6 +93,21 @@ export function CarFormModal({
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [onClose]);
+
+  useEffect(() => {
+    if (!selectorOpen) {
+      return;
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      if (!selectorRef.current?.contains(event.target as Node)) {
+        setSelectorOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [selectorOpen]);
 
   const setField = <K extends keyof FormValues>(
     key: K,
@@ -193,7 +210,7 @@ export function CarFormModal({
             void handleSubmit(event);
           }}
         >
-          <div className="template-field">
+          <div className="template-field" ref={selectorRef}>
             <label id={`${uid}-template-label`}>Car template</label>
             <button
               type="button"
