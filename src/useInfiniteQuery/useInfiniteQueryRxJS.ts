@@ -22,7 +22,6 @@ function createRxJSInfiniteQuery<PageParam, Page, Err>(
     subject.next(next);
   };
   let controller: AbortController | null = null;
-  let requestId = 0;
   let active = false;
 
   const fetchNextPage = async (): Promise<Page | undefined> => {
@@ -35,7 +34,6 @@ function createRxJSInfiniteQuery<PageParam, Page, Err>(
       return undefined;
     }
     active = true;
-    const currentId = ++requestId;
     const requestController = new AbortController();
     controller = requestController;
     const hasPages = (before.data?.pages.length ?? 0) > 0;
@@ -46,7 +44,7 @@ function createRxJSInfiniteQuery<PageParam, Page, Err>(
       isFetchingNextPage: hasPages,
     });
     const isCurrent = () => {
-      return currentId === requestId && !requestController.signal.aborted;
+      return controller === requestController && !requestController.signal.aborted;
     };
     try {
       const page = await props.queryFn(pageParam, requestController);
@@ -77,21 +75,19 @@ function createRxJSInfiniteQuery<PageParam, Page, Err>(
       }
       return undefined;
     } finally {
-      if (currentId === requestId) {
+      if (controller === requestController) {
         active = false;
         controller = null;
       }
     }
   };
   const reset = () => {
-    requestId += 1;
     controller?.abort();
     controller = null;
     active = false;
     write(initialInfiniteState<Page, PageParam, Err>(props));
   };
   const refetch = () => {
-    requestId += 1;
     controller?.abort();
     controller = null;
     active = false;

@@ -25,7 +25,6 @@ export type AsyncFunction<Args, Result> = (
 
 type Request<Args> = {
   args: Args;
-  requestId: number;
   abortController: AbortController;
 };
 
@@ -57,7 +56,6 @@ export function createEffectorQuery<
   const dataRefetched = domain.createEvent<void>();
   let abortController = new AbortController();
 
-  const requestStarted = domain.createEvent<Request<Args>>();
   const abortRequestFx = domain.createEffect(() => {
     abortController.abort();
     abortController = new AbortController();
@@ -75,15 +73,13 @@ export function createEffectorQuery<
       requestController,
     );
   });
+  const isCurrentRequest = ({ params }: { params: Request<Args> }) => {
+    return (
+      params.abortController === abortController &&
+      !params.abortController.signal.aborted
+    );
+  };
 
-  const $requestId = domain
-    .createStore(0)
-    .on(requestStarted, (_, request) => {
-      return request.requestId;
-    })
-    .on(dataResetted, (id) => {
-      return id + 1;
-    });
   const $lastArgs = domain
     .createStore<{ value: Args } | null>(null)
     .on(dataFetched, (_, args) => {
@@ -93,29 +89,26 @@ export function createEffectorQuery<
   const $data = domain
     .createStore<Result | null>(initialState ?? null)
     .reset(dataResetted);
+  const $isLoading = domain
+    .createStore(false)
+    .on(dataFetched, () => {
+      return true;
+    })
+    .reset(dataResetted);
   const $error = domain
     .createStore<Err | null>(null)
     .on(dataFetched, () => {
-      return null;
-    })
-    .on(fetchDataFx.done, () => {
       return null;
     })
     .reset(dataResetted);
 
   sample({
     clock: dataFetched,
-    source: $requestId,
-    fn: (id, args) => {
+    fn: (args) => {
       abortController.abort();
       abortController = new AbortController();
-      return { args, requestId: id + 1, abortController };
+      return { args, abortController };
     },
-    target: requestStarted,
-  });
-
-  sample({
-    clock: requestStarted,
     target: fetchDataFx,
   });
 
@@ -138,11 +131,8 @@ export function createEffectorQuery<
 
   sample({
     clock: fetchDataFx.done,
-    source: $requestId,
-    filter: (id, { params }) => {
-      return id === params.requestId;
-    },
-    fn: (_, { result }) => {
+    filter: isCurrentRequest,
+    fn: ({ result }) => {
       return result;
     },
     target: $data,
@@ -150,19 +140,25 @@ export function createEffectorQuery<
 
   sample({
     clock: fetchDataFx.fail,
-    source: $requestId,
-    filter: (id, { params }) => {
-      return id === params.requestId;
-    },
-    fn: (_, { error }) => {
+    filter: isCurrentRequest,
+    fn: ({ error }) => {
       return error;
     },
     target: $error,
   });
 
+  sample({
+    clock: fetchDataFx.finally,
+    filter: isCurrentRequest,
+    fn: () => {
+      return false;
+    },
+    target: $isLoading,
+  });
+
   return {
     $data,
-    $isLoading: fetchDataFx.pending,
+    $isLoading,
     $error,
     dataFetched,
     dataResetted,

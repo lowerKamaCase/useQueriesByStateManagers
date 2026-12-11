@@ -21,7 +21,6 @@ function createZustandQuery<F extends QueryFn, Err>({
     return initialAsyncState<Data, Err>(initialState);
   });
   let controller: AbortController | null = null;
-  let requestId = 0;
   let lastArgs: RequestArgs<F> | null = null;
 
   const dataFetched = async (
@@ -30,12 +29,11 @@ function createZustandQuery<F extends QueryFn, Err>({
     controller?.abort();
     const requestController = new AbortController();
     controller = requestController;
-    const currentId = ++requestId;
     lastArgs = args;
     store.setState({ error: undefined, isLoading: true });
 
     const isCurrent = () => {
-      return currentId === requestId && !requestController.signal.aborted;
+      return controller === requestController && !requestController.signal.aborted;
     };
     try {
       const response = await callQuery(queryFn, args, requestController);
@@ -51,14 +49,13 @@ function createZustandQuery<F extends QueryFn, Err>({
       }
       return undefined;
     } finally {
-      if (currentId === requestId) {
+      if (controller === requestController) {
         controller = null;
       }
     }
   };
 
   const dataResetted = () => {
-    requestId += 1;
     controller?.abort();
     controller = null;
     lastArgs = null;
@@ -80,6 +77,7 @@ export function useQueryZustand<F extends QueryFn, Err = Error>(
     return createZustandQuery<F, Err>(props);
   });
   const state = useStore(model.store);
+
   return {
     ...state,
     fetchData: model.dataFetched,

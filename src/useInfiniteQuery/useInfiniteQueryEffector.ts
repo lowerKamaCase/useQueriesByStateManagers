@@ -31,7 +31,6 @@ export function createEffectorInfiniteQuery<
     return props.queryFn(pageParam, controller);
   });
   let controller: AbortController | null = null;
-  let requestId = 0;
   let active = false;
 
   const fetchNextPage = async (): Promise<Page | undefined> => {
@@ -44,7 +43,6 @@ export function createEffectorInfiniteQuery<
       return undefined;
     }
     active = true;
-    const currentId = ++requestId;
     const requestController = new AbortController();
     controller = requestController;
     const hasPages = (before.data?.pages.length ?? 0) > 0;
@@ -55,7 +53,7 @@ export function createEffectorInfiniteQuery<
       isFetchingNextPage: hasPages,
     });
     const isCurrent = () => {
-      return currentId === requestId && !requestController.signal.aborted;
+      return controller === requestController && !requestController.signal.aborted;
     };
     try {
       const page = await fetchPageFx({
@@ -89,21 +87,19 @@ export function createEffectorInfiniteQuery<
       }
       return undefined;
     } finally {
-      if (currentId === requestId) {
+      if (controller === requestController) {
         active = false;
         controller = null;
       }
     }
   };
   const reset = () => {
-    requestId += 1;
     controller?.abort();
     controller = null;
     active = false;
     stateChanged(initialInfiniteState<Page, PageParam, Err>(props));
   };
   const refetch = () => {
-    requestId += 1;
     controller?.abort();
     controller = null;
     active = false;

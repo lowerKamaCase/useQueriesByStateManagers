@@ -26,7 +26,6 @@ function createRxJSQuery<F extends QueryFn, Err>({
     subject.next(next);
   };
   let controller: AbortController | null = null;
-  let requestId = 0;
   let lastArgs: RequestArgs<F> | null = null;
 
   const dataFetched = async (
@@ -35,12 +34,11 @@ function createRxJSQuery<F extends QueryFn, Err>({
     controller?.abort();
     const requestController = new AbortController();
     controller = requestController;
-    const currentId = ++requestId;
     lastArgs = args;
     write({ ...read(), error: undefined, isLoading: true });
 
     const isCurrent = () => {
-      return currentId === requestId && !requestController.signal.aborted;
+      return controller === requestController && !requestController.signal.aborted;
     };
     try {
       const response = await callQuery(queryFn, args, requestController);
@@ -56,14 +54,13 @@ function createRxJSQuery<F extends QueryFn, Err>({
       }
       return undefined;
     } finally {
-      if (currentId === requestId) {
+      if (controller === requestController) {
         controller = null;
       }
     }
   };
 
   const dataResetted = () => {
-    requestId += 1;
     controller?.abort();
     controller = null;
     lastArgs = null;

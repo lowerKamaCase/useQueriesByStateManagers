@@ -12,6 +12,7 @@ import {
   useQueryXState,
   useQueryZustand,
 } from "./index";
+import { createEffectorQuery } from "./useQueryEffector";
 
 type TestQuery = (
   payload: number,
@@ -260,4 +261,52 @@ it("Effector restores initialState on reset", async () => {
     result.current.resetStore();
   });
   expect(result.current.data).toBe(5);
+});
+
+it("Effector keeps loading, data and error tied to the latest request", async () => {
+  const pending = new Map<
+    number,
+    { resolve: (value: number) => void; reject: (error: Error) => void }
+  >();
+  const model = createEffectorQuery<number, number>({
+    queryFn: (payload: number, _controller: AbortController) => {
+      return new Promise<number>((resolve, reject) => {
+        pending.set(payload, { resolve, reject });
+      });
+    },
+  });
+
+  model.dataFetched(1);
+  model.dataFetched(2);
+  expect(model.$isLoading.getState()).toBe(true);
+  pending.get(2)!.reject(new Error("latest"));
+  await waitFor(() => {
+    expect(model.$isLoading.getState()).toBe(false);
+    expect(model.$error.getState()?.message).toBe("latest");
+  });
+  pending.get(1)!.resolve(10);
+  await Promise.resolve();
+  expect(model.$data.getState()).toBeNull();
+  expect(model.$error.getState()?.message).toBe("latest");
+
+  model.dataFetched(3);
+  model.dataFetched(4);
+  pending.get(4)!.resolve(40);
+  await waitFor(() => {
+    expect(model.$data.getState()).toBe(40);
+    expect(model.$isLoading.getState()).toBe(false);
+  });
+  model.dataResetted();
+  expect(model.$isLoading.getState()).toBe(false);
+  pending.get(3)!.resolve(30);
+  await Promise.resolve();
+  expect(model.$data.getState()).toBeNull();
+
+  model.dataFetched(5);
+  expect(model.$isLoading.getState()).toBe(true);
+  model.dataResetted();
+  expect(model.$isLoading.getState()).toBe(false);
+  pending.get(5)!.resolve(50);
+  await Promise.resolve();
+  expect(model.$data.getState()).toBeNull();
 });

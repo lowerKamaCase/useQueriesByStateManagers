@@ -80,7 +80,6 @@ function createXStateQuery<F extends QueryFn, Err>({
   });
   const actor = createActor(machine).start();
   let controller: AbortController | null = null;
-  let requestId = 0;
   let lastArgs: RequestArgs<F> | null = null;
 
   const dataFetched = async (
@@ -89,12 +88,11 @@ function createXStateQuery<F extends QueryFn, Err>({
     controller?.abort();
     const requestController = new AbortController();
     controller = requestController;
-    const currentId = ++requestId;
     lastArgs = args;
     actor.send({ type: "FETCH" });
 
     const isCurrent = () => {
-      return currentId === requestId && !requestController.signal.aborted;
+      return controller === requestController && !requestController.signal.aborted;
     };
     try {
       const response = await callQuery(queryFn, args, requestController);
@@ -110,13 +108,12 @@ function createXStateQuery<F extends QueryFn, Err>({
       }
       return undefined;
     } finally {
-      if (currentId === requestId) {
+      if (controller === requestController) {
         controller = null;
       }
     }
   };
   const dataResetted = () => {
-    requestId += 1;
     controller?.abort();
     controller = null;
     lastArgs = null;

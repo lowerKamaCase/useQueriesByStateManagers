@@ -18,7 +18,6 @@ export function useQueryReact<F extends QueryFn, Err = Error>({
   const [error, setError] = useState<Err>();
   const [isLoading, setIsLoading] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
-  const requestIdRef = useRef(0);
   const lastArgsRef = useRef<RequestArgs<F> | null>(null);
 
   const fetchData = useCallback(
@@ -26,13 +25,12 @@ export function useQueryReact<F extends QueryFn, Err = Error>({
       controllerRef.current?.abort();
       const controller = new AbortController();
       controllerRef.current = controller;
-      const requestId = ++requestIdRef.current;
       lastArgsRef.current = args;
       setIsLoading(true);
       setError(undefined);
 
       const isCurrent = () => {
-        return requestId === requestIdRef.current && !controller.signal.aborted;
+        return controllerRef.current === controller && !controller.signal.aborted;
       };
       try {
         const response = await callQuery(queryFn, args, controller);
@@ -58,7 +56,6 @@ export function useQueryReact<F extends QueryFn, Err = Error>({
   );
 
   const resetStore = useCallback(() => {
-    requestIdRef.current += 1;
     controllerRef.current?.abort();
     controllerRef.current = null;
     lastArgsRef.current = null;

@@ -17,7 +17,6 @@ export function useInfiniteQueryReact<PageParam, Page, Err = Error>(
   });
   const stateRef = useRef(state);
   const controllerRef = useRef<AbortController | null>(null);
-  const requestIdRef = useRef(0);
   const activeRef = useRef(false);
 
   const write = useCallback(
@@ -38,7 +37,6 @@ export function useInfiniteQueryReact<PageParam, Page, Err = Error>(
       return undefined;
     }
     activeRef.current = true;
-    const requestId = ++requestIdRef.current;
     const controller = new AbortController();
     controllerRef.current = controller;
     const hasPages = (before.data?.pages.length ?? 0) > 0;
@@ -49,7 +47,7 @@ export function useInfiniteQueryReact<PageParam, Page, Err = Error>(
       isFetchingNextPage: hasPages,
     });
     const isCurrent = () => {
-      return requestId === requestIdRef.current && !controller.signal.aborted;
+      return controllerRef.current === controller && !controller.signal.aborted;
     };
     try {
       const page = await options.queryFn(pageParam, controller);
@@ -80,7 +78,7 @@ export function useInfiniteQueryReact<PageParam, Page, Err = Error>(
       }
       return undefined;
     } finally {
-      if (requestId === requestIdRef.current) {
+      if (controllerRef.current === controller) {
         activeRef.current = false;
         controllerRef.current = null;
       }
@@ -88,7 +86,6 @@ export function useInfiniteQueryReact<PageParam, Page, Err = Error>(
   }, [options, write]);
 
   const reset = useCallback(() => {
-    requestIdRef.current += 1;
     controllerRef.current?.abort();
     controllerRef.current = null;
     activeRef.current = false;
@@ -96,7 +93,6 @@ export function useInfiniteQueryReact<PageParam, Page, Err = Error>(
   }, [options, write]);
 
   const refetch = useCallback(() => {
-    requestIdRef.current += 1;
     controllerRef.current?.abort();
     controllerRef.current = null;
     activeRef.current = false;

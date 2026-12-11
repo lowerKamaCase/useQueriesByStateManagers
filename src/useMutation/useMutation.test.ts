@@ -69,5 +69,46 @@ for (const [name, useMutation] of variants) {
       });
       expect(result.current.error).toBeUndefined();
     });
+
+    it("keeps the latest mutation result and ignores completion after reset", async () => {
+      const pending = new Map<number, (value: number) => void>();
+      const mutationFn: TestMutation = (value) => {
+        return new Promise<number>((resolve) => {
+          pending.set(value, resolve);
+        });
+      };
+      const { result } = renderHook(() => {
+        return useMutation({ mutationFn, initialState: 0 });
+      });
+
+      let first!: Promise<number>;
+      let second!: Promise<number>;
+      act(() => {
+        first = result.current.mutateAsync(1);
+        second = result.current.mutateAsync(2);
+      });
+      await act(async () => {
+        pending.get(2)!(20);
+        expect(await second).toBe(20);
+      });
+      await act(async () => {
+        pending.get(1)!(10);
+        expect(await first).toBe(10);
+      });
+      expect(result.current.data).toBe(20);
+      expect(result.current.isPending).toBe(false);
+
+      let resetRequest!: Promise<number>;
+      act(() => {
+        resetRequest = result.current.mutateAsync(3);
+        result.current.reset();
+      });
+      await act(async () => {
+        pending.get(3)!(30);
+        expect(await resetRequest).toBe(30);
+      });
+      expect(result.current.data).toBe(0);
+      expect(result.current.isPending).toBe(false);
+    });
   });
 }

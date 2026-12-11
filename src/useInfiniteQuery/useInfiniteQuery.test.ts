@@ -113,5 +113,66 @@ for (const [name, useInfiniteQuery] of variants) {
       expect(result.current.data).toBeUndefined();
       expect(result.current.hasNextPage).toBe(true);
     });
+
+    it("ignores a canceled page even when queryFn ignores abort", async () => {
+      const firstPage: Page = { items: [1], next: 2 };
+      const pending: {
+        pageParam: number;
+        controller: AbortController;
+        resolve: (page: Page) => void;
+      }[] = [];
+      const { result } = renderHook(() => {
+        return useInfiniteQuery({
+          queryFn: (pageParam: number, controller: AbortController) => {
+            return new Promise<Page>((resolve) => {
+              pending.push({ pageParam, controller, resolve });
+            });
+          },
+          initialPageParam: 1,
+          initialState: { pages: [firstPage], pageParams: [1] },
+          getNextPageParam: (lastPage) => {
+            return lastPage.next;
+          },
+        });
+      });
+
+      let oldRequest!: Promise<Page | undefined>;
+      let currentRequest!: Promise<Page | undefined>;
+      act(() => {
+        oldRequest = result.current.fetchNextPage();
+        currentRequest = result.current.refetch();
+      });
+      expect(pending.map(({ pageParam }) => {
+        return pageParam;
+      })).toEqual([2, 1]);
+      expect(pending[0].controller.signal.aborted).toBe(true);
+      await act(async () => {
+        pending[0].resolve({ items: [2], next: null });
+        expect(await oldRequest).toBeUndefined();
+      });
+      expect(result.current.data).toBeUndefined();
+      expect(result.current.isLoading).toBe(true);
+
+      await act(async () => {
+        pending[1].resolve(firstPage);
+        expect(await currentRequest).toEqual(firstPage);
+      });
+      expect(result.current.data?.pageParams).toEqual([1]);
+      expect(result.current.isLoading).toBe(false);
+
+      let resetRequest!: Promise<Page | undefined>;
+      act(() => {
+        resetRequest = result.current.fetchNextPage();
+        result.current.reset();
+      });
+      expect(pending[2].controller.signal.aborted).toBe(true);
+      await act(async () => {
+        pending[2].resolve({ items: [2], next: null });
+        expect(await resetRequest).toBeUndefined();
+      });
+      expect(result.current.data?.pages).toEqual([firstPage]);
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.isFetchingNextPage).toBe(false);
+    });
   });
 }
